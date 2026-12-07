@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Smart Health Dashboard - Lilac Edition</title>
+<style>
+:root {
+  --lilac-primary: #8b5cf6;
+  --lilac-light: #ddd6fe;
+  --lilac-bg: #f5f3ff;
+  --lilac-dark: #5b21b6;
+  --success-color: #10b981;
+  --warning-color: #f59e0b;
+  --danger-color: #ef4444;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+body {
+  background: linear-gradient(135deg, #ede9fe 0%, #e9d5ff 50%, #f5f3ff 100%);
+  min-height: 100vh; padding: 24px;
+  display: flex; justify-content: center; align-items: flex-start;
+}
+.container {
+  background: white; width: 100%; max-width: 960px;
+  border-radius: 24px; padding: 30px;
+  box-shadow: 0 15px 35px rgba(139, 92, 246, 0.18);
+  border: 2px solid var(--lilac-light);
+}
+.header {
+  background: linear-gradient(135deg, var(--lilac-primary), var(--lilac-dark));
+  color: white; text-align: center; padding: 22px;
+  border-radius: 18px; margin-bottom: 24px;
+}
+.header h1 { font-size: 24px; font-weight: 800; letter-spacing: 0.5px; }
+.header p { font-size: 13px; opacity: 0.85; margin-top: 6px; }
+
+.url-box {
+  width: 100%; padding: 12px 15px;
+  border: 2px solid var(--lilac-light); border-radius: 12px;
+  background-color: #faf8ff; color: var(--lilac-dark);
+  font-family: monospace; font-size: 14px;
+  margin-bottom: 22px; outline: none; transition: all 0.3s;
+}
+.url-box:focus { border-color: var(--lilac-primary); box-shadow: 0 0 0 3px rgba(139, 92, 246, 0.2); }
+
+.grid-form {
+  display: grid; grid-template-columns: 90px 1fr auto;
+  gap: 16px 12px; align-items: center; margin-bottom: 22px;
+}
+label { font-weight: 700; color: var(--lilac-dark); font-size: 14px; }
+input[type="text"] {
+  padding: 11px 14px; border: 2px solid var(--lilac-light);
+  border-radius: 12px; font-size: 14px; outline: none;
+  background-color: #faf8ff; color: #333; transition: all 0.3s;
+}
+input[type="text"]:focus { border-color: var(--lilac-primary); box-shadow: 0 0 0 3px rgba(139, 92, 246, 0.2); }
+
+button {
+  padding: 11px 20px; border: none; border-radius: 12px;
+  font-weight: 700; font-size: 14px; cursor: pointer;
+  transition: all 0.3s; color: white;
+}
+button:hover { transform: translateY(-2px); box-shadow: 0 6px 15px rgba(139, 92, 246, 0.3); }
+.btn-bluetooth { background: linear-gradient(135deg, #8b5cf6, #7c3aed); }
+.btn-save { background: linear-gradient(135deg, #a78bfa, #8b5cf6); }
+.btn-csv { background: linear-gradient(135deg, #c4b5fd, #a78bfa); color: var(--lilac-dark); }
+
+.sensor-grid {
+   display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 16px; margin-bottom: 22px;
+}
+.sensor-card {
+  background: linear-gradient(160deg, #faf8ff, #f3e8ff);
+  border: 2px solid var(--lilac-light); border-radius: 18px;
+  padding: 20px; text-align: center;
+}
+.sensor-card .icon { font-size: 32px; margin-bottom: 8px; }
+.sensor-card .label { color: var(--lilac-dark); font-size: 13px; font-weight: 700; }
+.sensor-card .value { font-size: 40px; font-weight: 800; color: var(--lilac-primary); margin: 6px 0; }
+.sensor-card .unit { color: #777; font-size: 14px; }
+
+.analisis-box {
+  padding: 16px; border-radius: 14px; margin-bottom: 22px;
+  text-align: center; font-size: 15px; font-weight: 700;
+  border: 2px solid transparent; transition: all 0.3s;
+}
+.analisis-box.sehat { background: #ecfdf5; color: var(--success-color); border-color: #a7f3d0; }
+.analisis-box.kurang { background: #fffbeb; color: var(--warning-color); border-color: #fde68a; }
+.analisis-box.kritis { background: #fef2f2; color: var(--danger-color); border-color: #fecaca; }
+
+.table-section {
+  background: #faf8ff; border: 2px solid var(--lilac-light);
+  border-radius: 16px; padding: 18px;
+}
+.table-section h2 {
+  font-size: 16px; color: var(--lilac-dark); margin-bottom: 12px;
+}
+.table-wrap {
+  max-height: 260px; overflow-y: auto; border-radius: 10px;
+}
+table {
+  width: 100%; border-collapse: collapse; font-size: 13px;
+}
+thead th {
+  position: sticky; top: 0;
+  background: linear-gradient(135deg, var(--lilac-primary), var(--lilac-dark));
+  color: white; padding: 10px; text-align: left;
+}
+tbody td { padding: 9px 10px; border-bottom: 1px solid var(--lilac-light); color: #444; }
+tbody tr:hover { background: #f3e8ff; }
+
+.status-bluetooth {
+  text-align: center; font-size: 13px; color: var(--lilac-dark);
+  margin-bottom: 18px; font-weight: 600;
+}
+.actions { display: flex; gap: 12px; flex-wrap: wrap; margin-bottom: 6px; }
+
+@media (max-width: 600px) {
+  .grid-form { grid-template-columns: 1fr; }
+  .sensor-card .value { font-size: 32px; }
+}
+</style>
+</head>
+<body>
+<div class="container">
+
+  <div class="header">
+  <h1>🌙 Smart Health Dashboard</h1>
+  <p>✨ Edisi Lilac — Monitor Detak Jantung & Suhu Tubuh</p>
+  </div>
+
+  <input type="text" id="esp-url" class="url-box" value="https://111.111.11.11" readonly>
+
+  <div class="grid-form">
+  <label for="input-nama">🌿 Nama</label>
+    <input type="text" id="input-nama" placeholder="Masukkan nama pasien...">
+  <button class="btn-bluetooth" id="btn-bluetooth">🔗 Hubungkan Bluetooth</button>
+  </div>
+
+  <div class="status-bluetooth" id="status-bluetooth">💜 Mode simulasi aktif</div>
+
+  <div class="sensor-grid">
+  <div class="sensor-card">
+  <div class="icon">🩺</div>
+  <div class="label">Detak Jantung</div>
+  <div class="value" id="bpm">--</div>
+  <div class="unit">BPM</div>
+  </div>
+  <div class="sensor-card">
+    <div class="icon">🌡️</div>
+  <div class="label">Suhu Tubuh</div>
+  <div class="value" id="suhu">--</div>
+  <div class="unit">°C</div>
+  </div>
+  </div>
+
+  <div class="analisis-box sehat" id="hasil-analisis">🌿 Memulai analisis...</div>
+
+  <div class="actions">
+  <button class="btn-save" id="btn-save">💾 Simpan Data</button>
+  <button class="btn-csv" id="btn-csv">📥 Download CSV</button>
+  </div>
+
+  <div class="table-section">
+  <h2>📊 Riwayat Data Kesehatan</h2>
+  <div class="table-wrap">
+  <table>
+  <thead>
+  <tr>
+  <th>No</th><th>Waktu</th><th>Nama</th>
+  <th>BPM</th><th>Suhu (°C)</th><th>Status</th>
+  </tr>
+  </thead>
+  <tbody id="data-table">
+  <tr><td colspan="6" style="text-align:center; color:#999;">Belum ada data tersimpan</td></tr>
+  </tbody>
+  </table>
+  </div>
+  </div>
+
+</div>
+
+<script>
+let useSimulation = true;
+let savedData = [];
+let currentBpm = 75, currentSuhu = 36.6;
+
+// Simulasi data (random walk + regresi ke nilai normal)
+setInterval(() => {
+  if (useSimulation) {
+  currentBpm += (Math.random() * 6 - 3) + (75 - currentBpm) * 0.05;
+  currentSuhu += (Math.random() * 0.2 - 0.1) + (36.6 - currentSuhu) * 0.05;
+  updateDisplay(Math.round(currentBpm), currentSuhu.toFixed(1));
+  }
+}, 1000);
+
+function updateDisplay(bpm, suhu) {
+  document.getElementById('bpm').textContent = bpm;
+  document.getElementById('suhu').textContent = suhu;
+  analisisKesehatan(bpm, parseFloat(suhu));
+}
+
+function analisisKesehatan(bpm, suhu) {
+  const box = document.getElementById('hasil-analisis');
+  if (bpm < 50 || bpm > 120 || suhu < 35 || suhu > 38.5) {
+  box.className = 'analisis-box kritis';
+  box.innerHTML = '⚠️ KRITIS — Segera periksa kondisi pasien!';
+  } else if (bpm < 60 || bpm > 100 || suhu < 36 || suhu > 37.5) {
+  box.className = 'analisis-box kurang';
+  box.innerHTML = '🌿 Kurang Sehat — Pantau kondisi secara berkala';
+  } else {
+  box.className = 'analisis-box sehat';
+  box.innerHTML = '✨ Sehat — Kondisi vital dalam rentang normal';
+  }
+}
+
+// Web Bluetooth (Heart Rate Service)
+document.getElementById('btn-bluetooth').addEventListener('click', async () => {
+  try {
+  const device = await navigator.bluetooth.requestDevice({
+  filters: [{ services: ['heart_rate'] }]
+  });
+  const server = await device.gatt.connect();
+  const service = await server.getPrimaryService('heart_rate');
+  const char = await service.getCharacteristic('heart_rate_measurement');
+  await char.startNotifications();
+  char.addEventListener('characteristicvaluechanged', (e) => {
+  const data = e.target.value;
+  const flags = data.getUint8(0);
+  const bpm = (flags & 0x1) ? data.getUint16(1, true) : data.getUint8(1);
+    useSimulation = false;
+  currentBpm = bpm;
+    updateDisplay(bpm, currentSuhu.toFixed(1));
+  });
+   document.getElementById('status-bluetooth').textContent = '💜 Bluetooth terhubung: ' + device.name;
+  } catch (err) {
+  document.getElementById('status-bluetooth').textContent = '⚠️ Gagal terhubung: ' + err.message;
+  }
+});
+
+// Simpan data
+document.getElementById('btn-save').addEventListener('click', () => {
+  const nama = document.getElementById('input-nama').value.trim() || 'Tanpa Nama';
+  const bpm = document.getElementById('bpm').textContent;
+  const suhu = document.getElementById('suhu').textContent;
+   const status = document.getElementById('hasil-analisis').textContent;
+  const waktu = new Date().toLocaleString('id-ID');
+  savedData.push({ nama, bpm, suhu, status, waktu });
+
+  const tbody = document.getElementById('data-table');
+  if (savedData.length === 1) tbody.innerHTML = '';
+  const row = tbody.insertRow();
+  [savedData.length, waktu, nama, bpm, suhu, status].forEach(v => {
+  row.insertCell().textContent = v;
+  });
+});
+
+// Download CSV
+document.getElementById('btn-csv').addEventListener('click', () => {
+  if (!savedData.length) { alert('Belum ada data untuk diunduh!'); return; }
+  let csv = '\uFEFFNo;Waktu;Nama;BPM;Suhu (C);Status\n';
+  savedData.forEach((d, i) => {
+  csv += `${i + 1};${d.waktu};${d.nama};${d.bpm};${d.suhu};${d.status}\n`;
+    });
+  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'data_kesehatan.csv';
+  a.click();
+});
+</script>
+</body>
+</html>
