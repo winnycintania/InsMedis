@@ -1,0 +1,310 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Smart Health Dashboard - Lilac Edition</title>
+<script src="https://unpkg.com/mqtt/dist/mqtt.min.js"></script>
+<style>
+:root {
+  --lilac-primary: #8b5cf6;
+  --lilac-light: #ddd6fe;
+  --lilac-bg: #f5f3ff;
+  --lilac-dark: #5b21b6;
+  --success-color: #10b981;
+  --warning-color: #f59e0b;
+  --danger-color: #ef4444;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+body {
+  background: linear-gradient(135deg, #ede9fe 0%, #e9d5ff 50%, #f5f3ff 100%);
+  min-height: 100vh; padding: 24px;
+  display: flex; justify-content: center; align-items: flex-start;
+}
+.container {
+  background: white; width: 100%; max-width: 960px;
+  border-radius: 24px; padding: 30px;
+  box-shadow: 0 15px 35px rgba(139, 92, 246, 0.18);
+  border: 2px solid var(--lilac-light);
+}
+.header {
+  background: linear-gradient(135deg, var(--lilac-primary), var(--lilac-dark));
+  color: white; text-align: center; padding: 22px;
+  border-radius: 18px; margin-bottom: 24px;
+}
+.header h1 { font-size: 24px; font-weight: 800; letter-spacing: 0.5px; }
+.header p { font-size: 13px; opacity: 0.85; margin-top: 6px; }
+
+.url-box {
+  width: 100%; padding: 12px 15px;
+  border: 2px solid var(--lilac-light); border-radius: 12px;
+  background-color: #faf8ff; color: var(--lilac-dark);
+  font-family: monospace; font-size: 14px;
+  margin-bottom: 22px; outline: none; transition: all 0.3s;
+}
+.url-box:focus { border-color: var(--lilac-primary); box-shadow: 0 0 0 3px rgba(139, 92, 246, 0.2); }
+
+.grid-form {
+  display: grid; grid-template-columns: 90px 1fr auto;
+  gap: 16px 12px; align-items: center; margin-bottom: 22px;
+}
+label { font-weight: 700; color: var(--lilac-dark); font-size: 14px; }
+input[type="text"] {
+  padding: 11px 14px; border: 2px solid var(--lilac-light);
+  border-radius: 12px; font-size: 14px; outline: none;
+  background-color: #faf8ff; color: #333; transition: all 0.3s;
+}
+input[type="text"]:focus { border-color: var(--lilac-primary); box-shadow: 0 0 0 3px rgba(139, 92, 246, 0.2); }
+
+button {
+  padding: 11px 20px; border: none; border-radius: 12px;
+  font-weight: 700; font-size: 14px; cursor: pointer;
+  transition: all 0.3s; color: white;
+}
+button:hover { transform: translateY(-2px); box-shadow: 0 6px 15px rgba(139, 92, 246, 0.3); }
+.btn-wifi { background: linear-gradient(135deg, #8b5cf6, #7c3aed); }
+.btn-wifi.connected { background: linear-gradient(135deg, #10b981, #059669); }
+.btn-save { background: linear-gradient(135deg, #a78bfa, #8b5cf6); }
+.btn-csv { background: linear-gradient(135deg, #c4b5fd, #a78bfa); color: var(--lilac-dark); }
+
+.sensor-grid {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 16px; margin-bottom: 22px;
+}
+.sensor-card {
+  background: linear-gradient(160deg, #faf8ff, #f3e8ff);
+  border: 2px solid var(--lilac-light); border-radius: 18px;
+  padding: 20px; text-align: center;
+}
+.sensor-card .icon { font-size: 32px; margin-bottom: 8px; }
+.sensor-card .label { color: var(--lilac-dark); font-size: 13px; font-weight: 700; }
+.sensor-card .value { font-size: 40px; font-weight: 800; color: var(--lilac-primary); margin: 6px 0; }
+.sensor-card .unit { color: #777; font-size: 14px; }
+
+.analisis-box {
+  padding: 16px; border-radius: 14px; margin-bottom: 22px;
+  text-align: center; font-size: 15px; font-weight: 700;
+  border: 2px solid transparent; transition: all 0.3s;
+}
+.analisis-box.sehat { background: #ecfdf5; color: var(--success-color); border-color: #a7f3d0; }
+.analisis-box.kurang { background: #fffbeb; color: var(--warning-color); border-color: #fde68a; }
+.analisis-box.kritis { background: #fef2f2; color: var(--danger-color); border-color: #fecaca; }
+
+.table-section {
+  background: #faf8ff; border: 2px solid var(--lilac-light);
+  border-radius: 16px; padding: 18px;
+}
+.table-section h2 {
+  font-size: 16px; color: var(--lilac-dark); margin-bottom: 12px;
+}
+.table-wrap {
+  max-height: 260px; overflow-y: auto; border-radius: 10px;
+}
+table {
+  width: 100%; border-collapse: collapse; font-size: 13px;
+}
+thead th {
+  position: sticky; top: 0;
+  background: linear-gradient(135deg, var(--lilac-primary), var(--lilac-dark));
+  color: white; padding: 10px; text-align: left;
+}
+tbody td { padding: 9px 10px; border-bottom: 1px solid var(--lilac-light); color: #444; }
+tbody tr:hover { background: #f3e8ff; }
+
+.status-koneksi {
+  text-align: center; font-size: 13px; color: var(--lilac-dark);
+  margin-bottom: 18px; font-weight: 600;
+}
+.actions { display: flex; gap: 12px; flex-wrap: wrap; margin-bottom: 18px; }
+
+@media (max-width: 600px) {
+  .grid-form { grid-template-columns: 1fr; }
+  .sensor-card .value { font-size: 32px; }
+}
+</style>
+</head>
+<body>
+<div class="container">
+
+  <div class="header">
+    <h1>🌙 Smart Health Dashboard</h1>
+    <p>✨ Edisi Lilac — Kelompok: Umi Sania, Winny (ESP32 Wi-Fi)</p>
+  </div>
+
+  <input type="text" id="esp-url" class="url-box" value="mqtt://broker.hivemq.com/instmedis/umisania_winny/tugas3" readonly>
+
+  <div class="grid-form">
+    <label for="input-nama">🌿 Nama</label>
+    <input type="text" id="input-nama" placeholder="Masukkan nama pasien...">
+    <button class="btn-wifi" id="btn-wifi">📡 Hubungkan Wi-Fi</button>
+  </div>
+
+  <div class="status-koneksi" id="status-koneksi">💜 Menghubungkan otomatis ke ESP32 Wi-Fi...</div>
+
+  <div class="sensor-grid">
+    <div class="sensor-card">
+      <div class="icon">🩺</div>
+      <div class="label">Detak Jantung</div>
+      <div class="value" id="bpm">--</div>
+      <div class="unit">BPM (MAX30100)</div>
+    </div>
+    <div class="sensor-card">
+      <div class="icon">🫁</div>
+      <div class="label">Saturasi Oksigen</div>
+      <div class="value" id="spo2">--</div>
+      <div class="unit">% (SpO2)</div>
+    </div>
+    <div class="sensor-card">
+      <div class="icon">🌡️</div>
+      <div class="label">Suhu Probe</div>
+      <div class="value" id="suhu">--</div>
+      <div class="unit">°C (DS18B20)</div>
+    </div>
+    <div class="sensor-card">
+      <div class="icon">🌤️</div>
+      <div class="label">Suhu Ruang</div>
+      <div class="value" id="suhu-dht">--</div>
+      <div class="unit">°C / <span id="hum-dht">--</span>%</div>
+    </div>
+  </div>
+
+  <div class="analisis-box sehat" id="hasil-analisis">🌿 Menunggu data sensor dari ESP32...</div>
+
+  <div class="actions">
+    <button class="btn-save" id="btn-save">💾 Simpan Data</button>
+    <button class="btn-csv" id="btn-csv">📥 Download CSV</button>
+  </div>
+
+  <div class="table-section">
+    <h2>📊 Riwayat Data Kesehatan</h2>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>No</th><th>Waktu</th><th>Nama</th>
+            <th>BPM</th><th>SpO2</th><th>Suhu (°C)</th><th>Status</th>
+          </tr>
+        </thead>
+        <tbody id="data-table">
+          <tr><td colspan="7" style="text-align:center; color:#999;">Belum ada data tersimpan</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+</div>
+
+<script>
+const brokerUrl = 'wss://broker.hivemq.com:8884/mqtt';
+const topic = 'instmedis/umisania_winny/tugas3';
+let savedData = [];
+let client = null;
+
+function connectMQTT() {
+  const statusEl = document.getElementById('status-koneksi');
+  const btnEl = document.getElementById('btn-wifi');
+
+  if (client) {
+    client.end(true);
+  }
+
+  statusEl.textContent = '💜 Menghubungkan ke server ESP32 Wi-Fi...';
+  client = mqtt.connect(brokerUrl, {
+    clientId: 'lilac-umiwinny-' + Math.random().toString(16).substr(2, 8)
+  });
+
+  client.on('connect', () => {
+    statusEl.textContent = '💜 ESP32 Wi-Fi Terhubung (Live Real-Time)';
+    btnEl.textContent = '✅ Wi-Fi Terhubung';
+    btnEl.classList.add('connected');
+    client.subscribe(topic);
+  });
+
+  client.on('message', (receivedTopic, message) => {
+    try {
+      const data = JSON.parse(message.toString());
+      const bpm = parseFloat(data.bpm) || 0;
+      const spo2 = parseInt(data.spo2) || 0;
+      const suhuDS = parseFloat(data.ds_temp) || 0;
+      const suhuDHT = parseFloat(data.dht_temp) || 0;
+      const humDHT = parseFloat(data.dht_hum) || 0;
+
+      document.getElementById('bpm').textContent = bpm > 0 ? bpm.toFixed(0) : '--';
+      document.getElementById('spo2').textContent = spo2 > 0 ? spo2 : '--';
+      document.getElementById('suhu').textContent = suhuDS.toFixed(1);
+      document.getElementById('suhu-dht').textContent = suhuDHT.toFixed(1);
+      document.getElementById('hum-dht').textContent = humDHT.toFixed(0);
+
+      analisisKesehatan(bpm, spo2, suhuDS);
+    } catch (e) {
+      console.error('Format data tidak valid:', e);
+    }
+  });
+
+  client.on('error', (err) => {
+    statusEl.textContent = '⚠️ Koneksi terputus: ' + err.message;
+    btnEl.textContent = '🔗 Hubungkan Ulang';
+    btnEl.classList.remove('connected');
+  });
+}
+
+// Otomatis terhubung saat halaman dibuka
+connectMQTT();
+
+// Tombol manual jika ingin reconnect
+document.getElementById('btn-wifi').addEventListener('click', connectMQTT);
+
+function analisisKesehatan(bpm, spo2, suhu) {
+  const box = document.getElementById('hasil-analisis');
+  if (bpm === 0) {
+    box.className = 'analisis-box kurang';
+    box.innerHTML = '👆 Tempelkan jari pada sensor MAX30100 untuk membaca detak jantung';
+    return;
+  }
+
+  if (bpm < 50 || bpm > 120 || (spo2 > 0 && spo2 < 90) || suhu >= 35.0) {
+    box.className = 'analisis-box kritis';
+    box.innerHTML = '⚠️ KRITIS — Segera periksa kondisi pasien!';
+  } else if (bpm < 60 || bpm > 100 || (spo2 > 0 && spo2 < 95) || suhu >= 30.0) {
+    box.className = 'analisis-box kurang';
+    box.innerHTML = '🌿 Kurang Sehat — Pantau kondisi secara berkala';
+  } else {
+    box.className = 'analisis-box sehat';
+    box.innerHTML = '✨ Sehat — Kondisi vital dalam rentang normal';
+  }
+}
+
+// Simpan data
+document.getElementById('btn-save').addEventListener('click', () => {
+  const nama = document.getElementById('input-nama').value.trim() || 'Tanpa Nama';
+  const bpm = document.getElementById('bpm').textContent;
+  const spo2 = document.getElementById('spo2').textContent;
+  const suhu = document.getElementById('suhu').textContent;
+  const status = document.getElementById('hasil-analisis').textContent;
+  const waktu = new Date().toLocaleString('id-ID');
+  savedData.push({ nama, bpm, spo2, suhu, status, waktu });
+
+  const tbody = document.getElementById('data-table');
+  if (savedData.length === 1) tbody.innerHTML = '';
+  const row = tbody.insertRow();
+  [savedData.length, waktu, nama, bpm, spo2 + '%', suhu, status].forEach(v => {
+    row.insertCell().textContent = v;
+  });
+});
+
+// Download CSV
+document.getElementById('btn-csv').addEventListener('click', () => {
+  if (!savedData.length) { alert('Belum ada data untuk diunduh!'); return; }
+  let csv = '\uFEFFNo;Waktu;Nama;BPM;SpO2 (%);Suhu (C);Status\n';
+  savedData.forEach((d, i) => {
+    csv += `${i + 1};${d.waktu};${d.nama};${d.bpm};${d.spo2};${d.suhu};${d.status}\n`;
+  });
+  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'data_kesehatan_umi_winny.csv';
+  a.click();
+});
+</script>
+</body>
+</html>
