@@ -3,7 +3,9 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Monitoring Suhu Real-Time - Umi Sania & Winny</title>
+  <title>Monitoring Suhu Wi-Fi - Umi Sania & Winny</title>
+  <!-- Library MQTT.js via CDN -->
+  <script src="https://unpkg.com/mqtt/dist/mqtt.min.js"></script>
   <style>
     * { box-sizing: border-box; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
     body { background: #f4f6f9; color: #1e293b; margin: 0; padding: 24px; display: flex; flex-direction: column; align-items: center; }
@@ -11,9 +13,8 @@
     header { background: #ffffff; padding: 20px 24px; border-radius: 12px; box-shadow: 0 2px 8px rgba(0,0,0,0.05); margin-bottom: 20px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; }
     h1 { font-size: 1.25rem; margin: 0 0 4px 0; }
     .subtitle { font-size: 0.9rem; color: #64748b; margin: 0; }
-    button { background: #2563eb; color: #fff; border: none; padding: 10px 18px; border-radius: 8px; font-weight: 600; cursor: pointer; transition: 0.2s; }
-    button:hover { background: #1d4ed8; }
-    button.connected { background: #16a34a; }
+    .conn-status { padding: 8px 14px; border-radius: 8px; font-size: 0.85rem; font-weight: 600; background: #fef9c3; color: #854d0e; }
+    .conn-status.online { background: #dcfce7; color: #166534; }
     .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px; margin-bottom: 20px; }
     .card { background: #ffffff; padding: 20px; border-radius: 12px; box-shadow: 0 2px 8px rgba(0,0,0,0.05); border-top: 4px solid #2563eb; }
     .card.ds { border-top-color: #0ea5e9; }
@@ -33,10 +34,10 @@
 <div class="container">
   <header>
     <div>
-      <h1>Monitoring Suhu ESP32 (Real-Time)</h1>
+      <h1>Monitoring Suhu ESP32 (Wi-Fi)</h1>
       <p class="subtitle">Kelompok: <strong>Umi Sania, Winny</strong></p>
     </div>
-    <button id="connectBtn">Hubungkan ESP32</button>
+    <div id="connStatus" class="conn-status">Menghubungkan Server...</div>
   </header>
 
   <div class="grid">
@@ -61,58 +62,41 @@
 </div>
 
 <script>
-  const connectBtn = document.getElementById('connectBtn');
-  let port;
+  // Koneksi otomatis ke HiveMQ Public Broker via Secure WebSocket (WSS)
+  const brokerUrl = 'wss://broker.hivemq.com:8884/mqtt';
+  const topic = 'instmedis/umisania_winny/tugas2';
 
-  connectBtn.addEventListener('click', async () => {
-    if (!("serial" in navigator)) {
-      alert("Browser tidak mendukung Web Serial. Gunakan Google Chrome atau Microsoft Edge di laptop.");
-      return;
-    }
+  const client = mqtt.connect(brokerUrl, {
+    clientId: 'web-umiwinny-' + Math.random().toString(16).substr(2, 8)
+  });
 
+  const connStatus = document.getElementById('connStatus');
+
+  client.on('connect', () => {
+    connStatus.textContent = 'Terhubung (Live Wi-Fi)';
+    connStatus.classList.add('online');
+    client.subscribe(topic);
+  });
+
+  client.on('message', (receivedTopic, message) => {
     try {
-      port = await navigator.serial.requestPort();
-      await port.open({ baudRate: 115200 });
+      const data = JSON.parse(message.toString());
+      document.getElementById('dhtTemp').textContent = data.dht_temp;
+      document.getElementById('dhtHum').textContent = data.dht_hum;
+      document.getElementById('dsTemp').textContent = data.ds_temp;
 
-      connectBtn.textContent = "Terhubung (Real-Time)";
-      connectBtn.classList.add("connected");
-
-      const textDecoder = new TextDecoderStream();
-      port.readable.pipeTo(textDecoder.writable);
-      const reader = textDecoder.readable.getReader();
-
-      let buffer = "";
-      while (true) {
-        const { value, done } = await reader.read();
-        if (done) break;
-        if (value) {
-          buffer += value;
-          let lines = buffer.split("\n");
-          buffer = lines.pop();
-
-          for (let line of lines) {
-            line = line.trim();
-            if (line.startsWith("{") && line.endsWith("}")) {
-              try {
-                const data = JSON.parse(line);
-                document.getElementById('dhtTemp').textContent = data.dht_temp;
-                document.getElementById('dhtHum').textContent = data.dht_hum;
-                document.getElementById('dsTemp').textContent = data.ds_temp;
-
-                const badge = document.getElementById('statusBadge');
-                badge.textContent = data.status;
-                badge.className = "badge " + data.status;
-              } catch (e) {
-                console.warn("Parsing JSON skip:", line);
-              }
-            }
-          }
-        }
-      }
-    } catch (err) {
-      console.error("Gagal koneksi:", err);
-      alert("Gagal menghubungkan ke port serial. Pastikan Serial Monitor Arduino IDE sudah ditutup!");
+      const badge = document.getElementById('statusBadge');
+      badge.textContent = data.status;
+      badge.className = "badge " + data.status;
+    } catch (e) {
+      console.error("Format data tidak sesuai:", e);
     }
+  });
+
+  client.on('error', (err) => {
+    connStatus.textContent = 'Koneksi Terputus';
+    connStatus.classList.remove('online');
+    console.error('MQTT Error:', err);
   });
 </script>
 
